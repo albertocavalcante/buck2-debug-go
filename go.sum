@@ -1,0 +1,4 @@
+github.com/albertocavalcante/dap-go v0.5.0 h1:tymf8Ci51CFo2rhZELPpglNRuqHQyhaNtdT1H4R4S8M=
+github.com/albertocavalcante/dap-go v0.5.0/go.mod h1:1zJ9ctWbkjWRScO/4W7GqYYCRxrN3xJ3G7QSlLAxIVY=
+github.com/google/go-dap v0.12.0 h1:rVcjv3SyMIrpaOoTAdFDyHs99CwVOItIJGKLQFQhNeM=
+github.com/google/go-dap v0.12.0/go.mod h1:tNjCASCm5cqePi/RVXXWEVqtnNLV1KTWtYOqu6rZNzc=
