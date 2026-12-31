@@ -35,7 +35,7 @@ Unlike Bazel's TCP-port Starlark debugger, Buck2 runs its Starlark DAP server in
 - **BXL Script Debugging (`BXLConfig`, `ParseBXLLabel`)**:
   - Parses and validates BXL function labels (`[cell]//path/file.bxl:function` and relative `path/file.bxl:function`).
   - Builds validated `buck2 bxl` invocations with `--target-platforms`, repeated `-m` modifiers, `-M`/`--materializations`, `--upload-final-artifacts`, `--user-event-log`, `--build-report`, and `-- <BXL INPUT ARGS>...`.
-  - `bxlCfg.AttachConfig()` derives a daemon-matched `AttachConfig` (`IsolationDir` + `--reuse-current-config`) so `Bridge` attaches to the exact `buckd` running the BXL script without config-state conflict.
+  - `bxlCfg.AttachConfig()` derives a daemon-matched `AttachConfig` (`IsolationDir` + `--reuse-current-config`) so `Bridge` attaches to the exact `buckd` running the BXL script.
 - **Target & Query Command Builders (`CommandConfig`, `CommandKind`)**:
   - Supports `build`, `test`, `run`, `cquery`, `uquery`, `aquery`, `targets`, and `ctargets`, enforcing Buck2's per-command flag matrix (such as `-u`/`--target-universe` only on `build`/`run`/`cquery`, no `--target-platforms` on `uquery`, where Buck2 ignores it, single target on `run`, `--` passthrough on `test`/`run`, and `--keep-going`/`--fail-fast` mutual exclusion).
   - Rejects targets, queries and labels that start with `-` or `@`. Buck2 would read them as flags or argument files, and it runs a Python argument file. `ExtraArgs` are not checked, so do not put untrusted text in them.

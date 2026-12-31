@@ -105,7 +105,10 @@ func TestRealBuck2BreakpointInBXL(t *testing.T) {
 	send("configurationDone", func(r dap.Request) dap.Message { return &dap.ConfigurationDoneRequest{Request: r} })
 	waitFor[*dap.ConfigurationDoneResponse](t, messages)
 
-	cmd, err := bxl.Command(t.Context())
+	// A hang must fail the test, not the test process, or the daemon stays alive.
+	runCtx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	cmd, err := bxl.Command(runCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,11 +177,13 @@ func TestRealBuck2TakesTheOptions(t *testing.T) {
 	common.EventLog = "@evil.py.json-lines"
 	common.WriteBuildID = "id.txt"
 	common.CommandReportPath = "@evil.py"
+	runCtx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
 	cmd, err := BXLConfig{
 		Buck2Bin: bin, Dir: dir, Label: "//a.bxl:f", Common: common,
 		Materializations: MaterializationsNone, UploadFinalArtifacts: UploadFinalArtifactsNever,
 		BuildReport: "report.json", FailFast: true, Console: ConsoleOptions{Console: ConsoleSimple},
-	}.Command(t.Context())
+	}.Command(runCtx)
 	if err != nil {
 		t.Fatal(err)
 	}

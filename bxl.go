@@ -43,6 +43,9 @@ func ParseBXLLabel(raw string) (BXLLabel, error) {
 	if raw == "" {
 		return BXLLabel{}, errors.New("buck2debug: BXL label must not be empty")
 	}
+	if err := validatePositional(raw); err != nil {
+		return BXLLabel{}, err
+	}
 
 	colonIdx := strings.LastIndexByte(raw, ':')
 	if colonIdx < 0 {
@@ -195,9 +198,6 @@ func (c BXLConfig) buck2Bin() string {
 // Validate checks that c defines a valid `buck2 bxl` invocation.
 func (c BXLConfig) Validate() error {
 	if _, err := ParseBXLLabel(c.Label); err != nil {
-		return err
-	}
-	if err := validatePositional(c.Label); err != nil {
 		return err
 	}
 	if c.Materializations != "" && !c.Materializations.Valid() {
