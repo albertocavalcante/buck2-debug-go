@@ -2,6 +2,7 @@ package buck2debug
 
 import (
 	"bufio"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -47,7 +48,7 @@ func realProject(t *testing.T) (bin, dir string, common CommonOptions) {
 	}
 	common = CommonOptions{IsolationDir: "debugtest"}
 	t.Cleanup(func() {
-		kill := exec.Command(bin, "--isolation-dir=debugtest", "kill") //nolint:gosec // The test's own binary path.
+		kill := exec.CommandContext(context.WithoutCancel(t.Context()), bin, "--isolation-dir=debugtest", "kill") //nolint:gosec // The test's own binary path.
 		kill.Dir = dir
 		if out, err := kill.CombinedOutput(); err != nil {
 			t.Errorf("stopping the test daemon: %v\n%s", err, out)
