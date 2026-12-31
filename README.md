@@ -10,7 +10,7 @@ Buck2 Starlark DAP attach bridge and CLI debugging utilities for Go, built on [`
 Extracted from [`albertocavalcante/sky`](https://github.com/albertocavalcante/sky) (`internal/cmd/skydap/buck2.go`).
 
 > [!WARNING]
-> Experimental. The commands were checked against Buck2's source, and the tests use a stand-in for Buck2. No debug session with a real Buck2 has been tried yet, and the API can change.
+> Experimental: the API can change. A breakpoint in a BXL script works with Buck2 2026-01-24 on macOS ARM64. The other commands were only checked against Buck2's source.
 
 ## How Buck2 Starlark Debugging Works
 
@@ -102,6 +102,12 @@ err := buck2debug.ListenAndServeOnce(ctx, "127.0.0.1:0", buck2debug.AttachConfig
 just setup      # install lefthook git hooks
 just test-race  # run tests with race detector
 just check      # lint-config, fmt-check, vet, lint, test
+```
+
+The tests use a stand-in for Buck2. To also debug a script with a real Buck2:
+
+```bash
+BUCK2_DEBUG_REAL_BIN="$(command -v buck2)" go test -run Real -v .
 ```
 
 ## License
