@@ -536,7 +536,7 @@ func TestAttachConfig_ArgsAndCommand(t *testing.T) {
 			ExitWhen:           ExitWhenNotIdle,
 			Stack:              true,
 		},
-		ExtraArgs: []string{"--event-log", "/tmp/extra.log"},
+		ExtraArgs: []string{"--event-log=/tmp/extra.log"},
 	}
 
 	got, err := cfg.Args()
@@ -544,15 +544,15 @@ func TestAttachConfig_ArgsAndCommand(t *testing.T) {
 		t.Fatalf("Args() = %v", err)
 	}
 	want := []string{
-		"--isolation-dir", "debug",
-		"-v", "1,stderr",
+		"--isolation-dir=debug",
+		"--verbose=1,stderr",
 		"starlark", "debug-attach",
-		"-c", "build.foo=bar",
+		"--config=build.foo=bar",
 		"--reuse-current-config",
-		"--preemptible", "never",
-		"--exit-when", "notidle",
+		"--preemptible=never",
+		"--exit-when=notidle",
 		"--stack",
-		"--event-log", "/tmp/extra.log",
+		"--event-log=/tmp/extra.log",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Args() = %v, want %v", got, want)
@@ -611,8 +611,8 @@ func TestBridge_StructuredCommonOptions(t *testing.T) {
 		sawInit   bool
 		stderrOut strings.Builder
 	)
-	wantArgs := "args=--isolation-dir,debug,starlark,debug-attach,-c,build.foo=bar,--reuse-current-config"
-	for !sawInit || !strings.Contains(stderrOut.String(), wantArgs) {
+	wantArgs := "args=--isolation-dir=debug,starlark,debug-attach,--config=build.foo=bar,--reuse-current-config"
+	for !sawInit || !strings.Contains(stderrOut.String(), " cwd=") {
 		msg := c.ReadMessage(t)
 		switch m := msg.(type) {
 		case *dap.InitializedEvent:
@@ -622,6 +622,10 @@ func TestBridge_StructuredCommonOptions(t *testing.T) {
 		default:
 			t.Fatalf("unexpected message: %T %+v", msg, msg)
 		}
+	}
+
+	if !strings.Contains(stderrOut.String(), wantArgs) {
+		t.Fatalf("stderr = %q, want %q", stderrOut.String(), wantArgs)
 	}
 
 	c.Disconnect(t, false)

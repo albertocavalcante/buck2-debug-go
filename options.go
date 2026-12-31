@@ -1,8 +1,10 @@
 package buck2debug
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -181,9 +183,9 @@ func (o ConfigOverride) Validate() error {
 
 func (o ConfigOverride) appendArgs(args []string) []string {
 	if o.File != "" {
-		return append(args, "--config-file", o.File)
+		return append(args, "--config-file="+o.File)
 	}
-	return append(args, "-c", o.Value)
+	return append(args, "--config="+o.Value)
 }
 
 func validateConfigValue(expr string) error {
@@ -283,6 +285,17 @@ func isSnakeCaseIdentifier(s string) bool {
 	return !expectSegmentStart
 }
 
+// validatePositional rejects an argument that Buck2 would not read as a target,
+// query or label. Buck2 replaces "@file" with the arguments in the file, and runs
+// the file if it is a Python script. Option values cannot be read this way because
+// they are always passed as "--flag=value".
+func validatePositional(arg string) error {
+	if strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "@") {
+		return fmt.Errorf("buck2debug: invalid argument %q: must not start with \"-\" or \"@\"", arg)
+	}
+	return nil
+}
+
 func containsWhitespace(s string) bool {
 	return strings.ContainsAny(s, " \t\r\n")
 }
@@ -340,12 +353,11 @@ type CommonOptions struct {
 	CommandReportPath string
 }
 
-// EffectiveIsolationDir returns o.IsolationDir if set, or DefaultIsolationDir.
+// EffectiveIsolationDir returns the isolation directory that Buck2 will use:
+// o.IsolationDir, then the BUCK_ISOLATION_DIR environment variable, then
+// DefaultIsolationDir.
 func (o CommonOptions) EffectiveIsolationDir() string {
-	if o.IsolationDir != "" {
-		return o.IsolationDir
-	}
-	return DefaultIsolationDir
+	return cmp.Or(o.IsolationDir, os.Getenv("BUCK_ISOLATION_DIR"), DefaultIsolationDir)
 }
 
 // DaemonAttachOptions returns a CommonOptions configured to attach `buck2
@@ -390,13 +402,13 @@ func (o CommonOptions) Validate() error {
 func (o CommonOptions) universalArgs() []string {
 	args := make([]string, 0, len(o.ClientMetadata)*flagValuePairArgs)
 	if o.IsolationDir != "" {
-		args = append(args, "--isolation-dir", o.IsolationDir)
+		args = append(args, "--isolation-dir="+o.IsolationDir)
 	}
 	if o.Verbose != "" {
-		args = append(args, "-v", o.Verbose)
+		args = append(args, "--verbose="+o.Verbose)
 	}
 	for _, entry := range o.ClientMetadata {
-		args = append(args, "--client-metadata", entry)
+		args = append(args, "--client-metadata="+entry)
 	}
 	return args
 }
@@ -410,10 +422,10 @@ func (o CommonOptions) subcommandArgs() []string {
 		args = append(args, "--reuse-current-config")
 	}
 	if o.Preemptible != "" {
-		args = append(args, "--preemptible", string(o.Preemptible))
+		args = append(args, "--preemptible="+string(o.Preemptible))
 	}
 	if o.ExitWhen != "" {
-		args = append(args, "--exit-when", string(o.ExitWhen))
+		args = append(args, "--exit-when="+string(o.ExitWhen))
 	}
 	if o.Stack {
 		args = append(args, "--stack")
@@ -422,13 +434,13 @@ func (o CommonOptions) subcommandArgs() []string {
 		args = append(args, "--disable-starlark-types")
 	}
 	if o.EventLog != "" {
-		args = append(args, "--event-log", o.EventLog)
+		args = append(args, "--event-log="+o.EventLog)
 	}
 	if o.WriteBuildID != "" {
-		args = append(args, "--write-build-id", o.WriteBuildID)
+		args = append(args, "--write-build-id="+o.WriteBuildID)
 	}
 	if o.CommandReportPath != "" {
-		args = append(args, "--command-report-path", o.CommandReportPath)
+		args = append(args, "--command-report-path="+o.CommandReportPath)
 	}
 	return args
 }
@@ -437,7 +449,7 @@ func (o CommonOptions) subcommandArgs() []string {
 // `--target-platforms`, `-m`/`--modifier`, and `-u`/`--target-universe`.
 //
 // Note that Buck2 only accepts `-u`/`--target-universe` on `build`, `run`, and
-// `cquery`, and does not accept `--target-platforms` on `uquery`. Command
+// `cquery`, and ignores `--target-platforms` on `uquery`. Command
 // builders validate these constraints automatically.
 type TargetConfigOptions struct {
 	// TargetPlatforms selects a single configuration platform target
@@ -481,13 +493,13 @@ func (t TargetConfigOptions) validate(cmdName string, allowPlatforms, allowUnive
 
 func (t TargetConfigOptions) appendArgs(args []string) []string {
 	if len(t.TargetUniverse) > 0 {
-		args = append(args, "-u", strings.Join(t.TargetUniverse, ","))
+		args = append(args, "--target-universe="+strings.Join(t.TargetUniverse, ","))
 	}
 	if t.TargetPlatforms != "" {
-		args = append(args, "--target-platforms", t.TargetPlatforms)
+		args = append(args, "--target-platforms="+t.TargetPlatforms)
 	}
 	for _, mod := range t.Modifiers {
-		args = append(args, "-m", mod)
+		args = append(args, "--modifier="+mod)
 	}
 	return args
 }
@@ -514,7 +526,7 @@ func (c ConsoleOptions) Validate() error {
 
 func (c ConsoleOptions) appendArgs(args []string) []string {
 	if c.Console != "" {
-		args = append(args, "--console", string(c.Console))
+		args = append(args, "--console="+string(c.Console))
 	}
 	if c.NoInteractiveConsole {
 		args = append(args, "--no-interactive-console")

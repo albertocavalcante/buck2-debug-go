@@ -9,6 +9,9 @@ Buck2 Starlark DAP attach bridge and CLI debugging utilities for Go, built on [`
 
 Extracted from [`albertocavalcante/sky`](https://github.com/albertocavalcante/sky) (`internal/cmd/skydap/buck2.go`).
 
+> [!WARNING]
+> Experimental. The commands were checked against Buck2's source, and the tests use a stand-in for Buck2. No debug session with a real Buck2 has been tried yet, and the API can change.
+
 ## How Buck2 Starlark Debugging Works
 
 Unlike Bazel's TCP-port Starlark debugger, Buck2 runs its Starlark DAP server inside the `buckd` daemon:
@@ -26,7 +29,7 @@ Unlike Bazel's TCP-port Starlark debugger, Buck2 runs its Starlark DAP server in
   - Decoupled `io.Pipe` client stdin bridge so a `buck2` crash ends the session promptly even when an editor keeps inherited stdin open.
   - Bounded graceful shutdown and `cmd.WaitDelay` so descendant processes holding inherited file descriptors cannot hang teardown.
 - **`ListenAndServeOnce`**: Binds a single-session TCP listener (with context-driven cancellation via `net.ListenConfig` and `context.AfterFunc`), notifies an optional `onListen` callback, closes the listener immediately on accept, and bridges the connection via `Bridge`.
-- **Verified Buck2 CLI Options (`CommonOptions`, `TargetConfigOptions`, `ConsoleOptions`, `ConfigOverride`)**:
+- **Buck2 CLI Options (`CommonOptions`, `TargetConfigOptions`, `ConsoleOptions`, `ConfigOverride`)**:
   - Typed, validated builders for Buck2 universal (`--isolation-dir`, `-v`, `--client-metadata`), buckconfig (ordered `-c` / `--config-file`, `--reuse-current-config`, `--preemptible`, `--exit-when`), Starlark (`--stack`, `--disable-starlark-types`), and event-log flags.
   - Matches Buck2's strict `--isolation-dir` naming rules (including the reserved `._buck2` prefix) and `snake_case` `--client-metadata` keys.
 - **BXL Script Debugging (`BXLConfig`, `ParseBXLLabel`)**:
@@ -34,7 +37,8 @@ Unlike Bazel's TCP-port Starlark debugger, Buck2 runs its Starlark DAP server in
   - Builds validated `buck2 bxl` invocations with `--target-platforms`, repeated `-m` modifiers, `-M`/`--materializations`, `--upload-final-artifacts`, `--user-event-log`, `--build-report`, and `-- <BXL INPUT ARGS>...`.
   - `bxlCfg.AttachConfig()` derives a daemon-matched `AttachConfig` (`IsolationDir` + `--reuse-current-config`) so `Bridge` attaches to the exact `buckd` running the BXL script without config-state conflict.
 - **Target & Query Command Builders (`CommandConfig`, `CommandKind`)**:
-  - Supports `build`, `test`, `run`, `cquery`, `uquery`, `aquery`, `targets`, and `ctargets`, enforcing Buck2's per-command flag matrix (such as `-u`/`--target-universe` only on `build`/`run`/`cquery`, no `--target-platforms` on `uquery`, single target on `run`, `--` passthrough on `test`/`run`, and `--keep-going`/`--fail-fast` mutual exclusion).
+  - Supports `build`, `test`, `run`, `cquery`, `uquery`, `aquery`, `targets`, and `ctargets`, enforcing Buck2's per-command flag matrix (such as `-u`/`--target-universe` only on `build`/`run`/`cquery`, no `--target-platforms` on `uquery`, where Buck2 ignores it, single target on `run`, `--` passthrough on `test`/`run`, and `--keep-going`/`--fail-fast` mutual exclusion).
+  - Rejects targets, queries and labels that start with `-` or `@`. Buck2 would read them as flags or argument files, and it runs a Python argument file. `ExtraArgs` are not checked, so do not put untrusted text in them.
   - `cmdCfg.AttachConfig()` derives a daemon-matched `AttachConfig` for `Bridge` or `ListenAndServeOnce`.
 
 ## Usage

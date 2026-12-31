@@ -133,21 +133,21 @@ func TestBXLConfig_ArgsAndCommand(t *testing.T) {
 	}
 
 	want := []string{
-		"--isolation-dir", "debug",
-		"-v", "2",
+		"--isolation-dir=debug",
+		"--verbose=2",
 		"bxl",
-		"-M", "none",
-		"--upload-final-artifacts", "never",
-		"--user-event-log", "/tmp/user-events.jsonl",
-		"--build-report", "-",
+		"--materializations=none",
+		"--upload-final-artifacts=never",
+		"--user-event-log=/tmp/user-events.jsonl",
+		"--build-report=-",
 		"--keep-going",
-		"--target-platforms", "prelude//platforms:linux-x86_64",
-		"-m", "ovr_config//os:linux",
-		"-m", "ovr_config//cpu:x86_64",
-		"--config-file", "mode/dev",
-		"-c", "bxl.debug=true",
+		"--target-platforms=prelude//platforms:linux-x86_64",
+		"--modifier=ovr_config//os:linux",
+		"--modifier=ovr_config//cpu:x86_64",
+		"--config-file=mode/dev",
+		"--config=bxl.debug=true",
 		"--stack",
-		"--console", "simple",
+		"--console=simple",
 		"--no-interactive-console",
 		"--skip-incompatible-targets",
 		"prelude//tools/inspect.bxl:main",
@@ -181,7 +181,7 @@ func TestBXLConfig_ArgsAndCommand(t *testing.T) {
 		t.Fatalf("attach.Args() = %v", err)
 	}
 	wantAttachArgs := []string{
-		"--isolation-dir", "debug",
+		"--isolation-dir=debug",
 		"starlark", "debug-attach",
 		"--reuse-current-config",
 	}

@@ -179,7 +179,9 @@ type BXLConfig struct {
 	// Console configures `--console` and `--no-interactive-console`.
 	Console ConsoleOptions
 
-	// ExtraArgs are appended after structured BXL flags and before Label.
+	// ExtraArgs are appended after structured BXL flags and before Label. They
+	// are not checked: Buck2 expands "@file" and "--flagfile file". Write a flag
+	// with a value as "--flag=value".
 	ExtraArgs []string
 }
 
@@ -193,6 +195,9 @@ func (c BXLConfig) buck2Bin() string {
 // Validate checks that c defines a valid `buck2 bxl` invocation.
 func (c BXLConfig) Validate() error {
 	if _, err := ParseBXLLabel(c.Label); err != nil {
+		return err
+	}
+	if err := validatePositional(c.Label); err != nil {
 		return err
 	}
 	if c.Materializations != "" && !c.Materializations.Valid() {
@@ -226,16 +231,16 @@ func (c BXLConfig) Args() ([]string, error) {
 	args = append(args, "bxl")
 
 	if c.Materializations != "" {
-		args = append(args, "-M", string(c.Materializations))
+		args = append(args, "--materializations="+string(c.Materializations))
 	}
 	if c.UploadFinalArtifacts != "" {
-		args = append(args, "--upload-final-artifacts", string(c.UploadFinalArtifacts))
+		args = append(args, "--upload-final-artifacts="+string(c.UploadFinalArtifacts))
 	}
 	if c.UserEventLog != "" {
-		args = append(args, "--user-event-log", c.UserEventLog)
+		args = append(args, "--user-event-log="+c.UserEventLog)
 	}
 	if c.BuildReport != "" {
-		args = append(args, "--build-report", c.BuildReport)
+		args = append(args, "--build-report="+c.BuildReport)
 	}
 	if c.KeepGoing {
 		args = append(args, "--keep-going")
@@ -267,6 +272,7 @@ func (c BXLConfig) Command(ctx context.Context) (*exec.Cmd, error) {
 
 	//nolint:gosec // Buck2Bin and CLI options are caller-supplied configuration.
 	cmd := exec.CommandContext(ctx, c.buck2Bin(), args...)
+	cmd.WaitDelay = DefaultGracefulTimeout
 	if c.Dir != "" {
 		cmd.Dir = c.Dir
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -47,9 +48,9 @@ func (k CommandKind) IsQuery() bool {
 	}
 }
 
-// SupportsTargetPlatforms reports whether Buck2 accepts `--target-platforms` on k.
-// Notably, `uquery` operates on the unconfigured target graph and does not
-// accept `--target-platforms`.
+// SupportsTargetPlatforms reports whether `--target-platforms` has an effect on k.
+// `uquery` works on the unconfigured target graph: Buck2 takes the flag there, but
+// ignores it, so this package rejects it.
 func (k CommandKind) SupportsTargetPlatforms() bool {
 	return k.Valid() && k != CommandUQuery
 }
@@ -145,7 +146,9 @@ type CommandConfig struct {
 	Console ConsoleOptions
 
 	// ExtraArgs are appended after structured subcommand flags and before
-	// positional targets or query arguments.
+	// positional targets or query arguments. They are not checked: Buck2 expands
+	// "@file" and "--flagfile file". Write a flag with a value as "--flag=value",
+	// because some flags, such as "--include", also take the targets that follow.
 	ExtraArgs []string
 }
 
@@ -210,6 +213,12 @@ func (c CommandConfig) validatePositionals(kind CommandKind) error {
 		}
 	}
 
+	for _, arg := range slices.Concat(c.Targets, []string{c.Query}, c.QueryArgs) {
+		if err := validatePositional(arg); err != nil {
+			return err
+		}
+	}
+
 	if len(c.PassthroughArgs) > 0 && !kind.SupportsPassthroughArgs() {
 		return fmt.Errorf("buck2debug: %s does not accept PassthroughArgs", kind)
 	}
@@ -264,13 +273,13 @@ func (c CommandConfig) Args() ([]string, error) {
 	args = append(args, string(kind))
 
 	if c.Materializations != "" {
-		args = append(args, "-M", string(c.Materializations))
+		args = append(args, "--materializations="+string(c.Materializations))
 	}
 	if c.UploadFinalArtifacts != "" {
-		args = append(args, "--upload-final-artifacts", string(c.UploadFinalArtifacts))
+		args = append(args, "--upload-final-artifacts="+string(c.UploadFinalArtifacts))
 	}
 	if c.BuildReport != "" {
-		args = append(args, "--build-report", c.BuildReport)
+		args = append(args, "--build-report="+c.BuildReport)
 	}
 	if c.KeepGoing {
 		args = append(args, "--keep-going")
@@ -308,6 +317,7 @@ func (c CommandConfig) Command(ctx context.Context) (*exec.Cmd, error) {
 
 	//nolint:gosec // Buck2Bin and CLI options are caller-supplied configuration.
 	cmd := exec.CommandContext(ctx, c.buck2Bin(), args...)
+	cmd.WaitDelay = DefaultGracefulTimeout
 	if c.Dir != "" {
 		cmd.Dir = c.Dir
 	}

@@ -36,18 +36,18 @@ func TestCommandConfig_BuildDefaultAndFull(t *testing.T) {
 		t.Fatalf("Args() = %v", err)
 	}
 	want := []string{
-		"--isolation-dir", "dbg",
+		"--isolation-dir=dbg",
 		"build",
-		"-M", "all",
-		"--upload-final-artifacts", "always",
-		"--build-report", "/tmp/build-report.json",
+		"--materializations=all",
+		"--upload-final-artifacts=always",
+		"--build-report=/tmp/build-report.json",
 		"--fail-fast",
-		"-u", "//app:all,//tools:all",
-		"--target-platforms", "prelude//platforms:default",
-		"-m", "ovr_config//build_mode:dev",
-		"-c", "cxx.opt=0",
+		"--target-universe=//app:all,//tools:all",
+		"--target-platforms=prelude//platforms:default",
+		"--modifier=ovr_config//build_mode:dev",
+		"--config=cxx.opt=0",
 		"--stack",
-		"--console", "simplenotty",
+		"--console=simplenotty",
 		"--show-output",
 		"//app:server", "//lib/...",
 	}
@@ -68,7 +68,7 @@ func TestCommandConfig_BuildDefaultAndFull(t *testing.T) {
 	if err != nil {
 		t.Fatalf("attach.Args() = %v", err)
 	}
-	wantAttach := []string{"--isolation-dir", "dbg", "starlark", "debug-attach", "--reuse-current-config"}
+	wantAttach := []string{"--isolation-dir=dbg", "starlark", "debug-attach", "--reuse-current-config"}
 	if !slices.Equal(attachArgs, wantAttach) {
 		t.Fatalf("attach.Args() = %v, want %v", attachArgs, wantAttach)
 	}
@@ -102,7 +102,7 @@ func TestCommandConfig_TestAndRunPassthrough(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run Args() = %v", err)
 	}
-	wantRun := []string{"run", "-u", "//cmd/...", "//cmd/tool:tool", "--", "--flag", "val"}
+	wantRun := []string{"run", "--target-universe=//cmd/...", "//cmd/tool:tool", "--", "--flag", "val"}
 	if !slices.Equal(gotRun, wantRun) {
 		t.Fatalf("run Args() = %v, want %v", gotRun, wantRun)
 	}
@@ -133,9 +133,9 @@ func TestCommandConfig_QueriesAndTargets(t *testing.T) {
 	}
 	wantCQuery := []string{
 		"cquery",
-		"-u", "//app/...",
-		"--target-platforms", "//platforms:linux",
-		"-m", "//cfg:asan",
+		"--target-universe=//app/...",
+		"--target-platforms=//platforms:linux",
+		"--modifier=//cfg:asan",
 		"deps(%s)",
 		"//app:a", "//app:b",
 	}
@@ -154,7 +154,7 @@ func TestCommandConfig_QueriesAndTargets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("uquery Args() = %v", err)
 	}
-	wantUQuery := []string{"uquery", "-m", "//cfg:debug", "inputs(//app:bin)"}
+	wantUQuery := []string{"uquery", "--modifier=//cfg:debug", "inputs(//app:bin)"}
 	if !slices.Equal(gotUQuery, wantUQuery) {
 		t.Fatalf("uquery Args() = %v, want %v", gotUQuery, wantUQuery)
 	}
@@ -183,7 +183,7 @@ func TestCommandConfig_QueriesAndTargets(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s Args() = %v", kind, err)
 		}
-		want := []string{string(kind), "--keep-going", "--target-platforms", "//platforms:default", "//..."}
+		want := []string{string(kind), "--keep-going", "--target-platforms=//platforms:default", "//..."}
 		if !slices.Equal(got, want) {
 			t.Fatalf("%s Args() = %v, want %v", kind, got, want)
 		}

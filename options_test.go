@@ -65,32 +65,32 @@ func TestConfigOverride_ValidateAndArgs(t *testing.T) {
 		{
 			name:     "inline value",
 			override: ConfigValue("build.foo=bar"),
-			wantArgs: []string{"-c", "build.foo=bar"},
+			wantArgs: []string{"--config=build.foo=bar"},
 		},
 		{
 			name:     "inline unset empty value",
 			override: ConfigValue("client.id="),
-			wantArgs: []string{"-c", "client.id="},
+			wantArgs: []string{"--config=client.id="},
 		},
 		{
 			name:     "inline cell-qualified",
 			override: ConfigValue("fbcode//cxx.compiler=clang"),
-			wantArgs: []string{"-c", "fbcode//cxx.compiler=clang"},
+			wantArgs: []string{"--config=fbcode//cxx.compiler=clang"},
 		},
 		{
 			name:     "inline root-cell-qualified",
 			override: ConfigValue("//build.flag=a=b"),
-			wantArgs: []string{"-c", "//build.flag=a=b"},
+			wantArgs: []string{"--config=//build.flag=a=b"},
 		},
 		{
 			name:     "config file",
 			override: ConfigFile("mode/dev"),
-			wantArgs: []string{"--config-file", "mode/dev"},
+			wantArgs: []string{"--config-file=mode/dev"},
 		},
 		{
 			name:     "cell config file",
 			override: ConfigFile("fbcode//mode/opt"),
-			wantArgs: []string{"--config-file", "fbcode//mode/opt"},
+			wantArgs: []string{"--config-file=fbcode//mode/opt"},
 		},
 	}
 
@@ -161,27 +161,27 @@ func TestCommonOptions(t *testing.T) {
 	}
 
 	wantUniversal := []string{
-		"--isolation-dir", "debug",
-		"-v", "2,stderr",
-		"--client-metadata", "id=skydap",
-		"--client-metadata", "session_id=abc-123",
+		"--isolation-dir=debug",
+		"--verbose=2,stderr",
+		"--client-metadata=id=skydap",
+		"--client-metadata=session_id=abc-123",
 	}
 	if got := opts.universalArgs(); !slices.Equal(got, wantUniversal) {
 		t.Fatalf("universalArgs() = %v, want %v", got, wantUniversal)
 	}
 
 	wantSub := []string{
-		"--config-file", "mode/dev",
-		"-c", "build.foo=1",
-		"--config-file", "cell//mode/debug",
+		"--config-file=mode/dev",
+		"--config=build.foo=1",
+		"--config-file=cell//mode/debug",
 		"--reuse-current-config",
-		"--preemptible", "ondifferentstate",
-		"--exit-when", "differentstate",
+		"--preemptible=ondifferentstate",
+		"--exit-when=differentstate",
 		"--stack",
 		"--disable-starlark-types",
-		"--event-log", "/tmp/events.jsonl",
-		"--write-build-id", "/tmp/build-id",
-		"--command-report-path", "/tmp/report.json",
+		"--event-log=/tmp/events.jsonl",
+		"--write-build-id=/tmp/build-id",
+		"--command-report-path=/tmp/report.json",
 	}
 	if got := opts.subcommandArgs(); !slices.Equal(got, wantSub) {
 		t.Fatalf("subcommandArgs() = %v, want %v", got, wantSub)
@@ -198,6 +198,11 @@ func TestCommonOptions(t *testing.T) {
 
 func TestCommonOptions_DefaultsAndErrors(t *testing.T) {
 	var zero CommonOptions
+	t.Setenv("BUCK_ISOLATION_DIR", "ci")
+	if got := zero.EffectiveIsolationDir(); got != "ci" {
+		t.Fatalf("EffectiveIsolationDir() with BUCK_ISOLATION_DIR = %q, want %q", got, "ci")
+	}
+	t.Setenv("BUCK_ISOLATION_DIR", "")
 	if got := zero.EffectiveIsolationDir(); got != DefaultIsolationDir {
 		t.Fatalf("zero.EffectiveIsolationDir() = %q, want %q", got, DefaultIsolationDir)
 	}
@@ -287,7 +292,7 @@ func TestConsoleOptions(t *testing.T) {
 	if err := opts.Validate(); err != nil {
 		t.Fatalf("Validate() = %v, want nil", err)
 	}
-	want := []string{"--console", "simple", "--no-interactive-console"}
+	want := []string{"--console=simple", "--no-interactive-console"}
 	if got := opts.appendArgs(nil); !slices.Equal(got, want) {
 		t.Fatalf("appendArgs() = %v, want %v", got, want)
 	}
