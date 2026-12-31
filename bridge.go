@@ -48,7 +48,17 @@ type AttachConfig struct {
 	// If empty, the current working directory is used.
 	Dir string
 
-	// ExtraArgs are appended after "starlark debug-attach".
+	// Common configures verified Buck2 universal, buckconfig, Starlark, and
+	// event-log options passed to `buck2 starlark debug-attach`.
+	//
+	// In particular, Common.IsolationDir determines which buckd daemon the
+	// debugger attaches to (two buck2 invocations share a daemon if and only if
+	// their isolation directories match), and Common.ReuseCurrentConfig avoids
+	// invalidating or conflicting with the active command's configuration.
+	Common CommonOptions
+
+	// ExtraArgs are appended after "starlark debug-attach" and any flags
+	// generated from Common.
 	ExtraArgs []string
 
 	// GracefulTimeout bounds how long Bridge waits for buck2 to exit cleanly
@@ -86,6 +96,45 @@ func (c AttachConfig) withDefaults() AttachConfig {
 		c.StderrTailBytes = DefaultStderrTailBytes
 	}
 	return c
+}
+
+// Validate checks that c.Common contains valid Buck2 CLI options.
+func (c AttachConfig) Validate() error {
+	return c.Common.Validate()
+}
+
+// Args validates c and returns the argument slice to pass to the buck2 binary
+// for `buck2 [UNIVERSAL OPTIONS] starlark debug-attach [OPTIONS]`.
+func (c AttachConfig) Args() ([]string, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+
+	universal := c.Common.universalArgs()
+	sub := c.Common.subcommandArgs()
+	cmdArgs := make([]string, 0, len(universal)+baseCommandArgs+len(sub)+len(c.ExtraArgs))
+	cmdArgs = append(cmdArgs, universal...)
+	cmdArgs = append(cmdArgs, "starlark", "debug-attach")
+	cmdArgs = append(cmdArgs, sub...)
+	cmdArgs = append(cmdArgs, c.ExtraArgs...)
+	return cmdArgs, nil
+}
+
+// Command builds an *exec.Cmd ready to launch `buck2 starlark debug-attach`.
+func (c AttachConfig) Command(ctx context.Context) (*exec.Cmd, error) {
+	cfg := c.withDefaults()
+	args, err := cfg.Args()
+	if err != nil {
+		return nil, err
+	}
+
+	//nolint:gosec // Buck2Bin and CLI options are caller-supplied configuration.
+	cmd := exec.CommandContext(ctx, cfg.Buck2Bin, args...)
+	cmd.WaitDelay = cfg.GracefulTimeout
+	if cfg.Dir != "" {
+		cmd.Dir = cfg.Dir
+	}
+	return cmd, nil
 }
 
 type tailBuffer struct {
@@ -170,12 +219,13 @@ func Bridge(ctx context.Context, cfg AttachConfig, clientR io.Reader, clientW io
 
 	cfg = cfg.withDefaults()
 
+	cmdArgs, err := cfg.Args()
+	if err != nil {
+		return err
+	}
+
 	bridgeCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-
-	cmdArgs := make([]string, 0, baseCommandArgs+len(cfg.ExtraArgs))
-	cmdArgs = append(cmdArgs, "starlark", "debug-attach")
-	cmdArgs = append(cmdArgs, cfg.ExtraArgs...)
 
 	// Own stdout and stderr OS pipes explicitly so cmd.Wait never closes our
 	// read ends before buffered diagnostic bytes are drained, and so we can

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,8 +61,17 @@ func (f *fakeBuck2Adapter) Disconnect(_ context.Context, _ *server.Session, _ *d
 	return &dap.DisconnectResponse{}, nil
 }
 
+func hasStarlarkDebugAttach(args []string) bool {
+	for i := range len(args) - 1 {
+		if args[i] == "starlark" && args[i+1] == "debug-attach" {
+			return true
+		}
+	}
+	return false
+}
+
 func runFakeBuck2Helper(args []string) int {
-	if len(args) < 2 || args[0] != "starlark" || args[1] != "debug-attach" {
+	if !hasStarlarkDebugAttach(args) {
 		_, _ = fmt.Fprintf(os.Stderr, "unexpected argv: %q\n", args)
 		return 2
 	}
@@ -510,5 +520,123 @@ func TestTrimTrailingIncompleteUTF8(t *testing.T) {
 				t.Fatalf("trimTrailingIncompleteUTF8(%x) = %d, want %d", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAttachConfig_ArgsAndCommand(t *testing.T) {
+	cfg := AttachConfig{
+		Buck2Bin: "/usr/local/bin/buck2",
+		Dir:      "/repo",
+		Common: CommonOptions{
+			IsolationDir:       "debug",
+			Verbose:            "1,stderr",
+			ConfigOverrides:    []ConfigOverride{ConfigValue("build.foo=bar")},
+			ReuseCurrentConfig: true,
+			Preemptible:        PreemptibleNever,
+			ExitWhen:           ExitWhenNotIdle,
+			Stack:              true,
+		},
+		ExtraArgs: []string{"--event-log", "/tmp/extra.log"},
+	}
+
+	got, err := cfg.Args()
+	if err != nil {
+		t.Fatalf("Args() = %v", err)
+	}
+	want := []string{
+		"--isolation-dir", "debug",
+		"-v", "1,stderr",
+		"starlark", "debug-attach",
+		"-c", "build.foo=bar",
+		"--reuse-current-config",
+		"--preemptible", "never",
+		"--exit-when", "notidle",
+		"--stack",
+		"--event-log", "/tmp/extra.log",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Args() = %v, want %v", got, want)
+	}
+
+	cmd, err := cfg.Command(t.Context())
+	if err != nil {
+		t.Fatalf("Command() = %v", err)
+	}
+	if cmd.Path != "/usr/local/bin/buck2" || cmd.Dir != "/repo" {
+		t.Fatalf("cmd Path/Dir = %q/%q", cmd.Path, cmd.Dir)
+	}
+	if cmd.WaitDelay != DefaultGracefulTimeout {
+		t.Fatalf("cmd.WaitDelay = %v, want %v", cmd.WaitDelay, DefaultGracefulTimeout)
+	}
+	if !slices.Equal(cmd.Args[1:], want) {
+		t.Fatalf("cmd.Args[1:] = %v, want %v", cmd.Args[1:], want)
+	}
+
+	if _, err := (AttachConfig{
+		Common: CommonOptions{IsolationDir: "InvalidUpper"},
+	}).Command(t.Context()); err == nil {
+		t.Fatal("Command() = nil, want validation error")
+	}
+}
+
+func TestBridge_StructuredCommonOptions(t *testing.T) {
+	t.Setenv(helperEnv, "1")
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+
+	srvIn, cliOut := io.Pipe()
+	cliIn, srvOut := io.Pipe()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() {
+		done <- Bridge(ctx, AttachConfig{
+			Buck2Bin: exe,
+			Common: CommonOptions{
+				IsolationDir:       "debug",
+				ReuseCurrentConfig: true,
+				ConfigOverrides:    []ConfigOverride{ConfigValue("build.foo=bar")},
+			},
+		}, srvIn, srvOut)
+		_ = srvOut.Close()
+	}()
+
+	c := daptest.NewClient(&pipeRWC{r: cliIn, w: cliOut})
+	c.Initialize(t)
+
+	var (
+		sawInit   bool
+		stderrOut strings.Builder
+	)
+	wantArgs := "args=--isolation-dir,debug,starlark,debug-attach,-c,build.foo=bar,--reuse-current-config"
+	for !sawInit || !strings.Contains(stderrOut.String(), wantArgs) {
+		msg := c.ReadMessage(t)
+		switch m := msg.(type) {
+		case *dap.InitializedEvent:
+			sawInit = true
+		case *dap.OutputEvent:
+			stderrOut.WriteString(m.Body.Output)
+		default:
+			t.Fatalf("unexpected message: %T %+v", msg, msg)
+		}
+	}
+
+	c.Disconnect(t, false)
+	_ = cliOut.Close()
+	_ = cliIn.Close()
+	if err := <-done; err != nil {
+		t.Fatalf("Bridge returned error: %v", err)
+	}
+}
+
+func TestBridge_InvalidCommonOptionsRejected(t *testing.T) {
+	err := Bridge(t.Context(), AttachConfig{
+		Common: CommonOptions{IsolationDir: "InvalidUpper"},
+	}, strings.NewReader(""), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "invalid isolation dir") {
+		t.Fatalf("Bridge err = %v, want invalid isolation dir error", err)
 	}
 }
