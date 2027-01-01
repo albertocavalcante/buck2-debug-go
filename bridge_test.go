@@ -644,3 +644,17 @@ func TestBridge_InvalidCommonOptionsRejected(t *testing.T) {
 		t.Fatalf("Bridge err = %v, want invalid isolation dir error", err)
 	}
 }
+
+func TestListenAndServeOnce_InvalidConfigOpensNoPort(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+
+	cfg := AttachConfig{Common: CommonOptions{IsolationDir: "Bad Dir"}}
+	err := ListenAndServeOnce(ctx, "127.0.0.1:0", cfg, func(net.Addr) {
+		t.Error("onListen called for an invalid config")
+		cancel()
+	})
+	if want := cfg.Validate(); want == nil || err == nil || err.Error() != want.Error() {
+		t.Fatalf("ListenAndServeOnce error = %v, want %v", err, want)
+	}
+}
