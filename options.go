@@ -473,6 +473,11 @@ func (t TargetConfigOptions) validate(cmdName string, allowPlatforms, allowUnive
 			return errors.New("buck2debug: --target-platforms must not be blank")
 		}
 	}
+	// Modifiers configure targets just as a platform does, so a command that
+	// ignores one ignores the other.
+	if len(t.Modifiers) > 0 && !allowPlatforms {
+		return fmt.Errorf("buck2debug: %s does not accept --modifier", cmdName)
+	}
 	for _, mod := range t.Modifiers {
 		if strings.TrimSpace(mod) == "" {
 			return errors.New("buck2debug: modifier value must not be blank")

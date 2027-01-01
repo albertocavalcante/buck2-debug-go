@@ -146,17 +146,18 @@ func TestCommandConfig_QueriesAndTargets(t *testing.T) {
 	uqueryCfg := CommandConfig{
 		Kind:  CommandUQuery,
 		Query: "inputs(//app:bin)",
-		TargetConfig: TargetConfigOptions{
-			Modifiers: []string{"//cfg:debug"},
-		},
 	}
 	gotUQuery, err := uqueryCfg.Args()
 	if err != nil {
 		t.Fatalf("uquery Args() = %v", err)
 	}
-	wantUQuery := []string{"uquery", "--modifier=//cfg:debug", "inputs(//app:bin)"}
+	wantUQuery := []string{"uquery", "inputs(//app:bin)"}
 	if !slices.Equal(gotUQuery, wantUQuery) {
 		t.Fatalf("uquery Args() = %v, want %v", gotUQuery, wantUQuery)
+	}
+	uqueryCfg.TargetConfig.Modifiers = []string{"//cfg:debug"}
+	if _, err := uqueryCfg.Args(); err == nil || !strings.Contains(err.Error(), "--modifier") {
+		t.Fatalf("uquery with modifiers: Args() error = %v, want --modifier rejected", err)
 	}
 
 	aqueryCfg := CommandConfig{
