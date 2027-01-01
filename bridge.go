@@ -172,9 +172,16 @@ func (tb *tailBuffer) String() string {
 // immediately closes the listener, and bridges that connection to
 // `buck2 starlark debug-attach`.
 //
+// An invalid cfg is returned at once, before a port is opened. A buck2 program
+// that cannot be started is only reported once a client has connected.
+//
 // If ctx is canceled before a client connects, ListenAndServeOnce returns
 // ctx.Err(). Once a connection is accepted, cancellation is handled by Bridge.
 func ListenAndServeOnce(ctx context.Context, addr string, cfg AttachConfig, onListen func(net.Addr)) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
