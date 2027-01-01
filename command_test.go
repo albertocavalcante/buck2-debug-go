@@ -146,19 +146,15 @@ func TestCommandConfig_QueriesAndTargets(t *testing.T) {
 	uqueryCfg := CommandConfig{
 		Kind:  CommandUQuery,
 		Query: "inputs(//app:bin)",
-		TargetConfig: TargetConfigOptions{
-			Modifiers: []string{"//cfg:debug"},
-		},
 	}
 	gotUQuery, err := uqueryCfg.Args()
 	if err != nil {
 		t.Fatalf("uquery Args() = %v", err)
 	}
-	wantUQuery := []string{"uquery", "--modifier=//cfg:debug", "inputs(//app:bin)"}
+	wantUQuery := []string{"uquery", "inputs(//app:bin)"}
 	if !slices.Equal(gotUQuery, wantUQuery) {
 		t.Fatalf("uquery Args() = %v, want %v", gotUQuery, wantUQuery)
 	}
-
 	aqueryCfg := CommandConfig{
 		Kind:  CommandAQuery,
 		Query: "deps(//app:bin)",
@@ -244,6 +240,15 @@ func TestCommandConfig_ValidationMatrix(t *testing.T) {
 				TargetConfig: TargetConfigOptions{TargetPlatforms: "//p:linux"},
 			},
 			wantSub: "--target-platforms",
+		},
+		{
+			name: "uquery rejects modifiers",
+			cfg: CommandConfig{
+				Kind:         CommandUQuery,
+				Query:        "deps(//a:a)",
+				TargetConfig: TargetConfigOptions{Modifiers: []string{"//cfg:debug"}},
+			},
+			wantSub: "--modifier",
 		},
 		{
 			name: "test rejects target-universe",

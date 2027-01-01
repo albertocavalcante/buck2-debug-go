@@ -50,7 +50,8 @@ func (k CommandKind) IsQuery() bool {
 
 // SupportsTargetPlatforms reports whether `--target-platforms` has an effect on k.
 // `uquery` works on the unconfigured target graph: Buck2 takes the flag there, but
-// ignores it, so this package rejects it.
+// ignores it, so this package rejects it. The same holds for modifiers, which
+// are accepted on the same commands.
 func (k CommandKind) SupportsTargetPlatforms() bool {
 	return k.Valid() && k != CommandUQuery
 }
