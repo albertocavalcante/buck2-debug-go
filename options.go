@@ -449,8 +449,8 @@ func (o CommonOptions) subcommandArgs() []string {
 // `--target-platforms`, `-m`/`--modifier`, and `-u`/`--target-universe`.
 //
 // Note that Buck2 only accepts `-u`/`--target-universe` on `build`, `run`, and
-// `cquery`, and ignores `--target-platforms` on `uquery`. Command
-// builders validate these constraints automatically.
+// `cquery`, and ignores `--target-platforms` and `--modifier` on `uquery`.
+// Command builders validate these constraints automatically.
 type TargetConfigOptions struct {
 	// TargetPlatforms selects a single configuration platform target
 	// (`--target-platforms`).
